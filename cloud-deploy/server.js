@@ -131,8 +131,9 @@ async function verifyOwnerFirebaseToken(idToken) {
   }
   let decoded;
   try {
-    decoded = await adminAuth.verifyIdToken(idToken, true);
-  } catch {
+    decoded = await adminAuth.verifyIdToken(idToken);
+  } catch (err) {
+    console.error('verifyIdToken failed:', err?.code || 'unknown', err?.message || err);
     throw Object.assign(new Error('Недействительный или истёкший токен входа'), { statusCode: 401 });
   }
   const email = (decoded.email || '').toLowerCase();

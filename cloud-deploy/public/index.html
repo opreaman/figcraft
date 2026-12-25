@@ -113,10 +113,11 @@
       <div class="card">
         <h3>Ключ доступа для вашей LLM</h3>
         <p class="muted small">
-          Управлять холстом можете только вы и LLM с этим ключом. Ключ показывается один раз при создании и может быть отозван в любой момент.
+          Сюда ничего вставлять не нужно — просто введите любое название (например, «Claude») и нажмите «Создать ключ». Сервер сам сгенерирует ключ <code>fc_…</code>, который вы скопируете в свою LLM.
         </p>
-        <div class="row mt-8">
-          <input id="token-label-input" class="input" type="text" maxlength="100" placeholder="Например: Claude на iPhone">
+        <label class="field-label mt-8" for="token-label-input">Название ключа (для себя)</label>
+        <div class="row">
+          <input id="token-label-input" class="input" type="text" maxlength="100" placeholder="Например: Claude">
           <button id="btn-create-token" class="btn btn-primary" type="button">Создать ключ</button>
         </div>
 
