@@ -1,0 +1,99 @@
+{
+  "entities": {
+    "Project": {
+      "title": "FigCraft Project",
+      "description": "Saved FigCraft design document metadata and optional compact cloud snapshot owned by a single verified user",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the project owner",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Human-readable project file name",
+          "maxLength": 255
+        },
+        "docKey": {
+          "type": "string",
+          "description": "Stable local and cloud document identifier",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_-]+$"
+        },
+        "dataBase64": {
+          "type": "string",
+          "description": "Optional base64-encoded .figcraft file snapshot (up to 750000 chars)",
+          "maxLength": 750000
+        },
+        "sizeBytes": {
+          "type": "number",
+          "description": "Size of the .figcraft file in bytes"
+        },
+        "layerCount": {
+          "type": "number",
+          "description": "Optional count of layers in the document"
+        },
+        "storageMode": {
+          "type": "string",
+          "description": "Where bytes are stored: cloud or local",
+          "enum": ["cloud", "local"]
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "timestamp",
+          "description": "Last modification timestamp"
+        }
+      },
+      "required": ["ownerId", "name", "docKey", "sizeBytes", "createdAt", "updatedAt"]
+    },
+    "McpToken": {
+      "title": "MCP Access Token Record",
+      "description": "Server-only record storing SHA-256 hash of a revocable MCP bearer token",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the token owner",
+          "maxLength": 128
+        },
+        "label": {
+          "type": "string",
+          "description": "User label for the connected LLM client",
+          "maxLength": 100
+        },
+        "prefix": {
+          "type": "string",
+          "description": "Non-secret token prefix for display",
+          "maxLength": 16
+        },
+        "revoked": {
+          "type": "boolean",
+          "description": "Whether the token has been revoked"
+        },
+        "createdAt": {
+          "type": "timestamp",
+          "description": "Creation timestamp"
+        },
+        "lastUsedAt": {
+          "type": "timestamp",
+          "description": "Last time this token authenticated an MCP request"
+        }
+      },
+      "required": ["ownerId", "label", "prefix", "revoked", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/projects/{projectId}": {
+      "schema": "Project",
+      "description": "Owner-private saved FigCraft design files and recent files list"
+    },
+    "/mcp_tokens/{tokenHash}": {
+      "schema": "McpToken",
+      "description": "Server-managed hashed MCP API tokens (Admin SDK only)"
+    }
+  }
+}

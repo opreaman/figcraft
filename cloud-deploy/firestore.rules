@@ -1,0 +1,97 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection projects (ID: random projectId) -> fields:
+//   ownerId: string (required, immutable, 1..128),
+//   name: string (required, 1..255),
+//   docKey: string (required, immutable, 1..128, ^[a-zA-Z0-9_-]+$),
+//   dataBase64: string (optional, <= 750000),
+//   sizeBytes: number (required, 0..536870912),
+//   layerCount: number (optional, 0..1000000),
+//   storageMode: string (optional, 'cloud' or 'local'),
+//   createdAt: timestamp (required, immutable),
+//   updatedAt: timestamp (required)
+// - Collection mcp_tokens (ID: sha256 tokenHash) -> server-managed via Admin SDK only
+//
+// Access Matrix:
+// - Collection projects -> get/list/delete: verified owner (opreagraphics@gmail.com) && resource.data.ownerId == request.auth.uid;
+//   create: verified owner && request.resource.data.ownerId == request.auth.uid && isValidProject;
+//   update: verified owner && resource.data.ownerId == request.auth.uid && immutable(ownerId, createdAt, docKey) && isValidProject
+// - Collection mcp_tokens -> read/write: false (server-only via Firebase Admin SDK)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAllowedOwner() {
+      return isAuthenticated()
+        && request.auth.token.get('email', '') == 'opreagraphics@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidProject(data) {
+      return hasRequiredFields(['ownerId', 'name', 'docKey', 'sizeBytes', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerId', 'name', 'docKey', 'dataBase64', 'sizeBytes', 'layerCount', 'storageMode', 'createdAt', 'updatedAt'])
+        && data.ownerId is string
+        && data.ownerId.size() >= 1
+        && data.ownerId.size() <= 128
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 255
+        && data.docKey is string
+        && data.docKey.size() >= 1
+        && data.docKey.size() <= 128
+        && data.docKey.matches('^[a-zA-Z0-9_-]+$')
+        && data.sizeBytes is int
+        && data.sizeBytes >= 0
+        && data.sizeBytes <= 536870912
+        && (!('dataBase64' in data) || (data.dataBase64 is string && data.dataBase64.size() <= 750000))
+        && (!('layerCount' in data) || (data.layerCount is int && data.layerCount >= 0 && data.layerCount <= 1000000))
+        && (!('storageMode' in data) || (data.storageMode is string && (data.storageMode == 'cloud' || data.storageMode == 'local')))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /projects/{projectId} {
+      allow get, list: if isAllowedOwner()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAllowedOwner()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && isValidProject(request.resource.data);
+
+      allow update: if isAllowedOwner()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt', 'docKey'])
+        && request.resource.data.updatedAt == request.time
+        && isValidProject(request.resource.data);
+
+      allow delete: if isAllowedOwner()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /mcp_tokens/{tokenHash} {
+      allow read, write: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

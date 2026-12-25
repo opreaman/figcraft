@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>FigCraft — Холст и MCP</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header id="topbar" class="topbar">
+    <div class="topbar-left">
+      <button id="btn-projects" class="btn btn-ghost" type="button" title="Проекты и недавние файлы">
+        📁 <span class="btn-label">Проекты</span>
+      </button>
+      <button id="btn-save" class="btn btn-ghost" type="button" title="Сохранить проект">
+        💾 <span class="btn-label">Сохранить</span>
+      </button>
+      <span id="doc-title" class="doc-title" title="Текущий проект">Без названия</span>
+    </div>
+    <div class="topbar-right">
+      <button id="btn-mcp" class="status-pill status-offline" type="button" title="Настройки MCP и связь с LLM">
+        <span class="dot"></span>
+        <span id="ws-status-text">Вход</span>
+      </button>
+      <button id="btn-auth" class="btn btn-primary" type="button">Войти</button>
+      <button id="btn-collapse" class="btn btn-icon" type="button" title="Свернуть панель">▲</button>
+    </div>
+  </header>
+
+  <button id="btn-expand" class="expand-pill hidden" type="button" title="Показать панель управления">
+    <span id="mini-dot" class="dot"></span> Панель
+  </button>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+
+  <main id="canvas-shell" class="canvas-shell">
+    <iframe
+      id="figcraft-frame"
+      src="/figcraft/index.html?control"
+      title="FigCraft Editor"
+      allow="clipboard-read; clipboard-write"
+    ></iframe>
+  </main>
+
+  <!-- Slide-over drawer: Projects & Recent Files -->
+  <div id="drawer-backdrop" class="backdrop hidden"></div>
+
+  <aside id="drawer-projects" class="drawer hidden" aria-label="Проекты и недавние файлы">
+    <div class="drawer-header">
+      <h2>Проекты</h2>
+      <button class="btn btn-icon drawer-close" data-close type="button" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div class="card">
+        <label class="field-label" for="project-name-input">Название текущего файла</label>
+        <div class="row">
+          <input id="project-name-input" class="input" type="text" maxlength="255" placeholder="Мой дизайн">
+          <button id="btn-save-now" class="btn btn-primary" type="button">Сохранить</button>
+        </div>
+        <div class="row row-wrap mt-8">
+          <button id="btn-new-project" class="btn btn-secondary" type="button">＋ Новый файл</button>
+          <button id="btn-download-file" class="btn btn-secondary" type="button">⬇ Скачать .figcraft</button>
+          <button id="btn-toggle-webgl" class="btn btn-ghost" type="button">Режим WebGL2</button>
+        </div>
+        <p id="save-hint" class="muted small mt-8">
+          Автосохранение хранит копию в браузере и синхронизирует недавние файлы после входа в Google.
+        </p>
+      </div>
+
+      <div class="section-head">
+        <h3>Недавние файлы</h3>
+        <span id="recent-count" class="badge">0</span>
+      </div>
+      <div id="recent-list" class="list">
+        <div class="empty-state">Войдите через Google, чтобы видеть сохранённые проекты.</div>
+      </div>
+
+      <div class="footer-links">
+        <a href="/raw/" target="_blank" rel="noopener">Чистая версия без панели</a> ·
+        <a href="/LICENSE-APACHE" target="_blank" rel="noopener">LICENSE</a> ·
+        <a href="/NOTICE" target="_blank" rel="noopener">NOTICE</a>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Slide-over drawer: Remote MCP & LLM Connection -->
+  <aside id="drawer-mcp" class="drawer hidden" aria-label="Подключение LLM через MCP">
+    <div class="drawer-header">
+      <h2>Подключение LLM (MCP)</h2>
+      <button class="btn btn-icon drawer-close" data-close type="button" aria-label="Закрыть">✕</button>
+    </div>
+    <div class="drawer-body">
+      <div id="auth-alert" class="alert hidden"></div>
+
+      <div class="card">
+        <div class="kv">
+          <span>Статус вкладки:</span>
+          <strong id="mcp-canvas-state">Не подключено</strong>
+        </div>
+        <div class="kv">
+          <span>Адрес MCP:</span>
+          <code id="mcp-endpoint-url" class="code-inline"></code>
+        </div>
+        <div class="row row-wrap mt-8">
+          <button id="btn-copy-mcp-url" class="btn btn-secondary" type="button">Скопировать адрес MCP</button>
+          <button id="btn-reconnect-ws" class="btn btn-ghost" type="button">Переподключить</button>
+          <button id="btn-test-rect" class="btn btn-secondary" type="button">Тест: прямоугольник</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Ключ доступа для вашей LLM</h3>
+        <p class="muted small">
+          Управлять холстом можете только вы и LLM с этим ключом. Ключ показывается один раз при создании и может быть отозван в любой момент.
+        </p>
+        <div class="row mt-8">
+          <input id="token-label-input" class="input" type="text" maxlength="100" placeholder="Например: Claude на iPhone">
+          <button id="btn-create-token" class="btn btn-primary" type="button">Создать ключ</button>
+        </div>
+
+        <div id="new-token-box" class="token-reveal hidden mt-8">
+          <p class="small"><strong>Сохраните ключ сейчас</strong> — повторно он не покажется:</p>
+          <code id="new-token-value" class="code-block"></code>
+          <div class="row row-wrap mt-8">
+            <button id="btn-copy-token" class="btn btn-primary" type="button">Скопировать ключ</button>
+            <button id="btn-copy-mcp-json" class="btn btn-secondary" type="button">Скопировать JSON-конфиг</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <h3>Активные ключи</h3>
+      </div>
+      <div id="tokens-list" class="list">
+        <div class="empty-state">Войдите через Google, чтобы управлять ключами.</div>
+      </div>
+
+      <div class="card mt-12">
+        <h3>Доступные команды MCP</h3>
+        <ul class="tool-list small muted">
+          <li><code>create_rectangle</code>, <code>create_frame</code>, <code>create_text</code></li>
+          <li><code>set_properties</code>, <code>list_layers</code>, <code>delete_layers</code></li>
+          <li><code>undo</code>, <code>redo</code>, <code>get_screenshot</code>, <code>run_command</code></li>
+        </ul>
+      </div>
+    </div>
+  </aside>
+
+  <script type="module" src="/client.bundle.js"></script>
+</body>
+</html>
